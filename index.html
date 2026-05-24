@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>極・おみくじ | Goku Omikuji</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        /* --- Design Tokens & Base --- */
+        :root {
+            --bg-color: #121214;
+            --card-bg: rgba(30, 30, 35, 0.65);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-color: #f5f5f7;
+            --text-muted: #a1a1a6;
+            --primary-gold: #d4af37;
+            --gold-glow: rgba(212, 175, 55, 0.3);
+            
+            /* Theme Colors (Will be overridden by active theme) */
+            --theme-color: #d4af37;
+            --theme-glow: rgba(212, 175, 55, 0.2);
+            --theme-gradient: linear-gradient(135deg, #1e1e24 0%, #121214 100%);
+            
+            --transition-speed: 0.5s;
+        }
+
+        /* Result Themes */
+        .theme-default {
+            --theme-color: #d4af37;
+            --theme-glow: rgba(212, 175, 55, 0.2);
+            --theme-gradient: radial-gradient(circle at center, #2c2519 0%, #110f0b 100%);
+        }
+
+        .theme-daikichi {
+            --theme-color: #ffd700;
+            --theme-glow: rgba(255, 215, 0, 0.4);
+            --theme-gradient: radial-gradient(circle at center, #4a3b10 0%, #171305 100%);
+        }
+
+        .theme-chukichi {
+            --theme-color: #ff4a4a;
+            --theme-glow: rgba(255, 74, 74, 0.4);
+            --theme-gradient: radial-gradient(circle at center, #421616 0%, #140707 100%);
+        }
+
+        .theme-shokichi {
+            --theme-color: #ff8c00;
+            --theme-glow: rgba(255, 140, 0, 0.35);
+            --theme-gradient: radial-gradient(circle at center, #3d230b 0%, #140b03 100%);
+        }
+
+        .theme-kichi {
+            --theme-color: #00e676;
+            --theme-glow: rgba(0, 230, 118, 0.35);
+            --theme-gradient: radial-gradient(circle at center, #0e331b 0%, #030f07 100%);
+        }
+
+        .theme-kyo {
+            --theme-color: #9e9e9e;
+            --theme-glow: rgba(158, 158, 158, 0.25);
+            --theme-gradient: radial-gradient(circle at center, #212121 0%, #0a0a0a 100%);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Noto Serif JP', serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+            transition: background-color var(--transition-speed) ease;
+        }
+
+        /* --- Canvas Background for Particles --- */
+        #bg-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Background Gradient Cover */
+        .bg-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--theme-gradient);
+            z-index: 0;
+            transition: background var(--transition-speed) ease;
+            opacity: 0.85;
+        }
+
+        /* Decorative Japanese Patterns */
+        .bg-pattern {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.04;
+            background-image: radial-gradient(circle at 100% 150%, transparent 24%, #ffffff 24%, #ffffff 28%, transparent 28%, transparent),
+                              radial-gradient(circle at 0% 150%, transparent 24%, #ffffff 24%, #ffffff 28%, transparent 28%, transparent),
+                              radial-gradient(circle at 50%  50%, transparent 24%, #ffffff 24%, #ffffff 28%, transparent 28%, transparent);
+            background-size: 80px 80px;
+            pointer-events: none;
+        }
+
+        /* --- Main Container --- */
+        .app-container {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 480px;
+            height: 100vh;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* --- Header --- */
+        header {
+            text-align: center;
+            margin-top: 20px;
+            animation: fadeInDown 1s ease forwards;
+        }
+
+        .logo-area {
+            font-size: 14px;
+            font-family: 'Outfit', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 0.3em;
+            color: var(--theme-color);
+            margin-bottom: 8px;
+            text-shadow: 0 0 10px var(--theme-glow);
+            transition: color var(--transition-speed) ease, text-shadow var(--transition-speed) ease;
+        }
+
+        h1 {
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: 0.15em;
+            background: linear-gradient(180deg, #ffffff 0%, #dddddd 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* --- Stage Area (Lottery Box & Stick) --- */
+        .stage {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            width: 100%;
+            perspective: 1000px;
+        }
+
+        /* Lottery Box Container */
+        .box-wrapper {
+            position: relative;
+            width: 160px;
+            height: 280px;
+            transform-style: preserve-3d;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        .box-wrapper:hover {
+            transform: scale(1.03);
+        }
+
+        /* OMIKUJI BOX Design */
+        .omikuji-box {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #2b1f1d 0%, #150f0e 100%);
+            border: 3px solid #3d2d2a;
+            border-radius: 20px 20px 15px 15px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6), 
+                        inset 0 0 15px rgba(212, 175, 55, 0.15);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 24px 0;
+            overflow: hidden;
+            transform-origin: bottom center;
+        }
+
+        /* Box Ornaments */
+        .omikuji-box::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            height: 6px;
+            background-color: var(--primary-gold);
+            border-radius: 0 0 4px 4px;
+            box-shadow: 0 0 8px var(--gold-glow);
+        }
+
+        .box-emblem {
+            width: 70px;
+            height: 70px;
+            border: 2px solid var(--primary-gold);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background-color: rgba(0, 0, 0, 0.4);
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .box-emblem::after {
+            content: '御';
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--primary-gold);
+            text-shadow: 0 0 5px var(--gold-glow);
+        }
+
+        .box-pattern-line {
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary-gold), transparent);
+            opacity: 0.6;
+        }
+
+        /* CSS Stick (hidden initially inside box) */
+        .omikuji-stick {
+            position: absolute;
+            bottom: 120px;
+            width: 24px;
+            height: 180px;
+            background: linear-gradient(to right, #e8c39e, #d2a77b);
+            border-left: 2px solid #f2d8be;
+            border-right: 2px solid #b2885c;
+            border-radius: 3px 3px 0 0;
+            z-index: -1;
+            opacity: 0;
+            transform-origin: bottom center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .stick-tip {
+            position: absolute;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            font-size: 10px;
+            font-weight: 700;
+            color: #8c2a1e;
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            letter-spacing: 2px;
+        }
+
+        /* --- Animations for Box --- */
+        @keyframes shake {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            10% { transform: translate(-5px, -3px) rotate(-8deg); }
+            20% { transform: translate(5px, 2px) rotate(8deg); }
+            30% { transform: translate(-8px, -5px) rotate(-12deg); }
+            40% { transform: translate(8px, 4px) rotate(12deg); }
+            50% { transform: translate(-8px, -2px) rotate(-10deg); }
+            60% { transform: translate(8px, 3px) rotate(10deg); }
+            70% { transform: translate(-5px, -3px) rotate(-6deg); }
+            80% { transform: translate(5px, 2px) rotate(6deg); }
+            90% { transform: translate(-2px, -1px) rotate(-2deg); }
+            100% { transform: translate(0, 0) rotate(180deg); } /* Upside down to let stick fall */
+        }
+
+        @keyframes shakeAndBack {
+            0% { transform: rotate(0deg); }
+            15% { transform: rotate(15deg) translate(5px, -5px); }
+            30% { transform: rotate(-15deg) translate(-5px, 5px); }
+            45% { transform: rotate(20deg) translate(8px, -8px); }
+            60% { transform: rotate(-20deg) translate(-8px, 8px); }
+            75% { transform: rotate(10deg) translate(3px, -3px); }
+            90% { transform: rotate(-10deg) translate(-3px, 3px); }
+            100% { transform: rotate(10deg); }
+        }
+
+        .shaking {
+            animation: shakeAndBack 1.4s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        /* Animation for Stick rising */
+        @keyframes stickRise {
+            0% {
+                transform: translateY(0) scaleY(0.5);
+                opacity: 0;
+                z-index: -1;
+            }
+            30% {
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-160px) scaleY(1);
+                opacity: 1;
+                z-index: 3;
+            }
+        }
+
+        .stick-rising {
+            animation: stickRise 1.0s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+        }
+
+        /* --- Footer & Action Button --- */
+        .action-area {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 30px;
+            z-index: 5;
+        }
+
+        .draw-btn {
+            position: relative;
+            background: linear-gradient(135deg, #b01c1c 0%, #750e0e 100%);
+            border: 2px solid #d4af37;
+            border-radius: 50px;
+            color: #ffffff;
+            font-family: 'Noto Serif JP', serif;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 0.4em;
+            padding: 16px 56px;
+            cursor: pointer;
+            outline: none;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4), 
+                        0 0 15px rgba(212, 175, 55, 0.2);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            overflow: hidden;
+            text-indent: 0.4em; /* Offset for letter-spacing alignment */
+        }
+
+        .draw-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+            transition: all 0.6s ease;
+        }
+
+        .draw-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5), 
+                        0 0 25px rgba(212, 175, 55, 0.4);
+            border-color: #fff;
+        }
+
+        .draw-btn:hover::before {
+            left: 100%;
+        }
+
+        .draw-btn:active {
+            transform: translateY(1px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        .draw-btn:disabled {
+            background: #2a2a2c;
+            border-color: #4a4a4c;
+            color: #6a6a6c;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* --- Modal Results Screen --- */
+        /* --- Modal Results Screen (Vertical Paper Style) --- */
+        .result-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(10, 10, 12, 0.88);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 20px;
+        }
+
+        .result-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .result-modal-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 24px;
+            width: 100%;
+            max-width: 390px;
+            transform: scale(0.85) translateY(30px);
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .result-overlay.active .result-modal-content {
+            transform: scale(1) translateY(0);
+        }
+
+        /* Omikuji Paper Slip */
+        .omikuji-paper {
+            background-color: #fbf9f3; /* Traditional warm white/washi color */
+            color: #201e1c; /* Sumi ink black */
+            border: 2px solid #8c2a1e;
+            border-radius: 4px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6), 
+                        0 0 35px var(--theme-glow);
+            width: 100%;
+            height: 480px;
+            padding: 24px 20px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: box-shadow var(--transition-speed) ease;
+        }
+
+        /* Decorative Double Frame */
+        .paper-border {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            right: 6px;
+            bottom: 6px;
+            border: 1px solid #8c2a1e;
+            pointer-events: none;
+        }
+
+        /* Paper Watermarks (Shrine & Flowers) */
+        .paper-watermark {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .wm-torii {
+            position: absolute;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 130px;
+            height: 130px;
+            color: rgba(140, 42, 30, 0.05); /* Very faint red */
+        }
+
+        .wm-sakura {
+            position: absolute;
+            color: rgba(232, 183, 183, 0.08); /* Soft cherry pink */
+        }
+
+        .wm-s1 {
+            top: 20px;
+            left: 15px;
+            width: 60px;
+            height: 60px;
+            transform: rotate(15deg);
+        }
+
+        .wm-s2 {
+            bottom: 80px;
+            right: 20px;
+            width: 45px;
+            height: 45px;
+            transform: rotate(-30deg);
+        }
+
+        .wm-ume {
+            position: absolute;
+            color: rgba(140, 42, 30, 0.06); /* Soft plum red */
+        }
+
+        .wm-u1 {
+            top: 60px;
+            right: 25px;
+            width: 50px;
+            height: 50px;
+            transform: rotate(45deg);
+        }
+
+        .wm-u2 {
+            bottom: 140px;
+            left: 20px;
+            width: 40px;
+            height: 40px;
+            transform: rotate(-10deg);
+        }
+
+        /* Vertical Writing Mode Layout */
+        .paper-content {
+            position: relative;
+            z-index: 2;
+            height: 100%;
+            writing-mode: vertical-rl;
+            -webkit-writing-mode: vertical-rl;
+            text-orientation: mixed;
+            /* Flexbox is removed from vertical container to prevent layout collapse */
+        }
+
+        .paper-section {
+            display: inline-block;
+            vertical-align: top;
+            height: 100%;
+            box-sizing: border-box;
+        }
+
+        /* 1. Blessing Section (Rightmost) */
+        .blessing-section {
+            width: 70px;
+            border-left: 1px dashed rgba(140, 42, 30, 0.25);
+            padding-left: 14px;
+            text-align: center;
+        }
+
+        .paper-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #8c2a1e;
+            letter-spacing: 0.4em;
+            margin-bottom: 24px;
+            display: block;
+        }
+
+        .blessing-badge {
+            font-size: 34px;
+            font-weight: 900;
+            color: #8c2a1e;
+            border: 2px solid #8c2a1e;
+            padding: 14px 6px;
+            border-radius: 4px;
+            line-height: 1.15;
+            background-color: rgba(140, 42, 30, 0.02);
+            letter-spacing: 0.1em;
+            display: inline-block;
+            transition: color var(--transition-speed) ease;
+        }
+
+        /* 2. Description Section (Center) */
+        .desc-section {
+            width: 140px;
+            border-left: 1px dashed rgba(140, 42, 30, 0.25);
+            padding: 0 14px;
+        }
+
+        .desc-text {
+            font-size: 13.5px;
+            line-height: 2.2;
+            letter-spacing: 0.15em;
+            text-align: justify;
+            display: block;
+            height: 100%;
+        }
+
+        /* 3. Details Section (Leftmost) */
+        .details-section {
+            width: 130px;
+            padding-right: 4px;
+            display: inline-block;
+            vertical-align: top;
+            height: 100%;
+        }
+
+        .paper-detail-column {
+            display: inline-block;
+            vertical-align: top;
+            width: 22px;
+            margin-left: 14px;
+            height: 100%;
+            /* Force horizontal stacking for items inside columns (prevents side-by-side overlaps) */
+            writing-mode: horizontal-tb;
+            -webkit-writing-mode: horizontal-tb;
+        }
+
+        .paper-detail-item {
+            display: block;
+            height: 46%;
+            width: 100%;
+            text-align: center;
+            box-sizing: border-box;
+            /* Restore vertical layout for the individual items' contents */
+            writing-mode: vertical-rl;
+            -webkit-writing-mode: vertical-rl;
+            text-orientation: mixed;
+        }
+
+        .item-top {
+            border-bottom: 1px dashed rgba(140, 42, 30, 0.18);
+            margin-bottom: 10%;
+            padding-bottom: 10%;
+        }
+
+        .det-label {
+            font-size: 10px;
+            font-weight: 900;
+            color: #8c2a1e;
+            border: 1px solid #8c2a1e;
+            border-radius: 2px;
+            padding: 2px 1px;
+            margin-bottom: 8px;
+            letter-spacing: 0.05em;
+            display: inline-block;
+            line-height: 1.1;
+            background-color: rgba(140, 42, 30, 0.02);
+        }
+
+        .det-val {
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            color: #201e1c;
+            display: block;
+        }
+
+        /* Retry Button (Horizontal layout outside the paper) */
+        .retry-btn {
+            background-color: transparent;
+            border: 2px solid var(--theme-color);
+            color: var(--theme-color);
+            border-radius: 30px;
+            padding: 12px 48px;
+            font-family: 'Noto Serif JP', serif;
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 0.25em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px var(--theme-glow);
+            z-index: 12;
+            text-indent: 0.25em;
+        }
+
+        .retry-btn:hover {
+            background-color: var(--theme-color);
+            color: #121214;
+            box-shadow: 0 0 25px var(--theme-glow);
+        }
+
+        /* --- Micro Animations --- */
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* --- Media Queries --- */
+        @media (max-height: 650px) {
+            .app-container {
+                padding: 16px;
+            }
+            header {
+                margin-top: 10px;
+            }
+            h1 {
+                font-size: 26px;
+            }
+            .box-wrapper {
+                height: 220px;
+                width: 125px;
+            }
+            .omikuji-box {
+                padding: 16px 0;
+            }
+            .box-emblem {
+                width: 55px;
+                height: 55px;
+            }
+            .box-emblem::after {
+                font-size: 22px;
+            }
+            .omikuji-stick {
+                height: 140px;
+                bottom: 80px;
+                width: 20px;
+            }
+            .draw-btn {
+                padding: 12px 44px;
+                font-size: 18px;
+            }
+            
+            /* Vertical result card responsive styles */
+            .result-modal-content {
+                gap: 14px;
+            }
+            .omikuji-paper {
+                height: 380px;
+                padding: 16px 12px;
+                max-width: 340px;
+            }
+            .paper-border {
+                top: 4px;
+                left: 4px;
+                right: 4px;
+                bottom: 4px;
+            }
+            .blessing-section {
+                width: 50px;
+                padding-left: 8px;
+            }
+            .paper-title {
+                font-size: 11px;
+                margin-bottom: 12px;
+                letter-spacing: 0.2em;
+            }
+            .blessing-badge {
+                font-size: 26px;
+                padding: 10px 4px;
+            }
+            .desc-section {
+                width: 115px;
+                padding: 0 10px;
+            }
+            .desc-text {
+                font-size: 11.5px;
+                line-height: 2.0;
+                letter-spacing: 0.08em;
+            }
+            .details-section {
+                width: 100px;
+                padding-right: 4px;
+            }
+            .paper-detail-column {
+                width: 16px;
+                margin-left: 10px;
+                writing-mode: horizontal-tb;
+                -webkit-writing-mode: horizontal-tb;
+            }
+            .paper-detail-item {
+                height: 46%;
+                writing-mode: vertical-rl;
+                -webkit-writing-mode: vertical-rl;
+            }
+            .item-top {
+                margin-bottom: 10%;
+                padding-bottom: 10%;
+            }
+            .det-label {
+                font-size: 9px;
+                padding: 1px;
+                margin-bottom: 6px;
+            }
+            .det-val {
+                font-size: 10px;
+            }
+            .wm-torii {
+                width: 90px;
+                height: 90px;
+                bottom: 15px;
+            }
+            .retry-btn {
+                padding: 10px 36px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body class="theme-default">
+
+    <!-- Decorative overlays -->
+    <div class="bg-overlay"></div>
+    <div class="bg-pattern"></div>
+    
+    <!-- Canvas for Particle Effects -->
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="logo-area">Shinto Fortune</div>
+            <h1>極・おみくじ</h1>
+        </header>
+
+        <!-- Stage with Box and Stick -->
+        <div class="stage">
+            <div class="box-wrapper" id="box-trigger">
+                <!-- The Stick rising out -->
+                <div class="omikuji-stick" id="omikuji-stick">
+                    <div class="stick-tip" id="stick-tip">大吉</div>
+                </div>
+                
+                <!-- The Shaking Box -->
+                <div class="omikuji-box" id="omikuji-box">
+                    <div class="box-pattern-line"></div>
+                    <div class="box-emblem"></div>
+                    <div class="box-pattern-line"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Call to Action -->
+        <div class="action-area">
+            <button class="draw-btn" id="draw-btn">おみくじを引く</button>
+        </div>
+    </div>
+
+    <!-- Result Popup Modal -->
+    <div class="result-overlay" id="result-overlay">
+        <div class="result-modal-content">
+            <!-- Traditional Paper Slip -->
+            <div class="omikuji-paper">
+                <!-- Inner Red Border -->
+                <div class="paper-border"></div>
+                
+                <!-- Watermarks -->
+                <div class="paper-watermark">
+                    <!-- Shrine Torii Gate Silhouette -->
+                    <svg class="wm-torii" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M15,28 Q50,22 85,28 L85,34 Q50,29 15,34 Z" fill="currentColor" />
+                        <path d="M22,38 L78,38 L78,43 L22,43 Z" fill="currentColor" />
+                        <path d="M32,34 L32,85 C32,87 30,87 28,87 L26,87 L26,34 Z" fill="currentColor" />
+                        <path d="M68,34 L68,85 C68,87 70,87 72,87 L74,87 L74,34 Z" fill="currentColor" />
+                        <rect x="46" y="29" width="8" height="12" fill="currentColor" />
+                    </svg>
+                    
+                    <!-- Cherry Blossom (Sakura) Petal 1 -->
+                    <svg class="wm-sakura wm-s1" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M50,37 C47,20 33,21 39,34 C42,40 47,44 50,50 C53,44 58,40 61,34 C67,21 53,20 50,37 Z M62,41 C79,38 78,24 65,30 C59,33 55,38 50,50 C55,48 60,53 66,56 C79,62 80,48 62,41 Z M57,62 C70,75 81,64 70,55 C65,51 59,51 50,50 C54,54 53,60 51,67 C47,81 61,80 57,62 Z M38,59 C21,62 20,76 33,70 C39,67 43,62 50,50 C45,52 40,47 34,44 C21,38 20,52 38,59 Z M43,38 C30,25 19,36 30,45 C35,49 41,49 50,50 C46,46 47,40 49,33 C53,19 39,20 43,38 Z" fill="currentColor" />
+                    </svg>
+                    
+                    <!-- Cherry Blossom (Sakura) Petal 2 -->
+                    <svg class="wm-sakura wm-s2" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M50,37 C47,20 33,21 39,34 C42,40 47,44 50,50 C53,44 58,40 61,34 C67,21 53,20 50,37 Z M62,41 C79,38 78,24 65,30 C59,33 55,38 50,50 C55,48 60,53 66,56 C79,62 80,48 62,41 Z M57,62 C70,75 81,64 70,55 C65,51 59,51 50,50 C54,54 53,60 51,67 C47,81 61,80 57,62 Z M38,59 C21,62 20,76 33,70 C39,67 43,62 50,50 C45,52 40,47 34,44 C21,38 20,52 38,59 Z M43,38 C30,25 19,36 30,45 C35,49 41,49 50,50 C46,46 47,40 49,33 C53,19 39,20 43,38 Z" fill="currentColor" />
+                    </svg>
+                    
+                    <!-- Plum Blossom (Ume) Flower 1 -->
+                    <svg class="wm-ume wm-u1" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="50" cy="32" r="13" fill="currentColor" />
+                        <circle cx="68" cy="45" r="13" fill="currentColor" />
+                        <circle cx="61" cy="68" r="13" fill="currentColor" />
+                        <circle cx="39" cy="68" r="13" fill="currentColor" />
+                        <circle cx="32" cy="45" r="13" fill="currentColor" />
+                        <circle cx="50" cy="50" r="9" fill="#fbf9f3" />
+                    </svg>
+                    
+                    <!-- Plum Blossom (Ume) Flower 2 -->
+                    <svg class="wm-ume wm-u2" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="50" cy="32" r="13" fill="currentColor" />
+                        <circle cx="68" cy="45" r="13" fill="currentColor" />
+                        <circle cx="61" cy="68" r="13" fill="currentColor" />
+                        <circle cx="39" cy="68" r="13" fill="currentColor" />
+                        <circle cx="32" cy="45" r="13" fill="currentColor" />
+                        <circle cx="50" cy="50" r="9" fill="#fbf9f3" />
+                    </svg>
+                </div>
+                
+                <!-- Vertical Contents (Flows Right to Left) -->
+                <div class="paper-content">
+                    <!-- Right Section: Header and Fortune Blessing -->
+                    <div class="paper-section blessing-section">
+                        <div class="paper-title">開運御神籤</div>
+                        <div class="blessing-badge" id="result-blessing">大吉</div>
+                    </div>
+                    
+                    <!-- Center Section: Main Text -->
+                    <div class="paper-section desc-section">
+                        <div class="desc-text" id="result-description">
+                            素晴らしい運勢の持ち主です。何事も望み通りに進むでしょう。慢心せず日々を過ごしてください。
+                        </div>
+                    </div>
+                    
+                    <!-- Left Section: Specific Fortune Details (e.g. Travel, Business) -->
+                    <div class="paper-section details-section" id="fortune-details">
+                        <!-- Dynamically populated via JS -->
+                    </div>
+                </div>
+            </div>
+            
+            <button class="retry-btn" id="retry-btn">もう一度引く</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Game Logic & Database ---
+        const FORTUNE_DATABASE = {
+            '大吉': {
+                theme: 'theme-daikichi',
+                desc: '天上の光があなたを照らしています。万事順調に進み、願いはことごとく叶うでしょう。謙虚さを忘れず、周囲への感謝を表すことで幸運は永続します。',
+                details: {
+                    '願望': '速やかに叶う',
+                    '待人': '必ず来る',
+                    '失物': '遅くとも出る',
+                    '旅行': '非常によし',
+                    '商売': '大いに利あり',
+                    '学問': '安心して励め'
+                }
+            },
+            '中吉': {
+                theme: 'theme-chukichi',
+                desc: '大吉に次ぐ素晴らしい運気です。順を追って物事が成就に向かいます。焦ることなく、着実に歩みを進めることが成功の鍵となります。',
+                details: {
+                    '願望': 'のちに叶う',
+                    '待人': '来る、便りあり',
+                    '失物': '見つかるでしょう',
+                    '旅行': 'よろし',
+                    '商売': '利益あり',
+                    '学問': '努力すれば吉'
+                }
+            },
+            '小吉': {
+                theme: 'theme-shokichi',
+                desc: 'ささやかな幸せが身の回りにあふれる運勢です。平凡な日常の中にこそ価値があります。無茶な挑戦は避け、堅実な生活を心がけましょう。',
+                details: {
+                    '願望': '辛抱すれば叶う',
+                    '待人': '遅れるが来る',
+                    '失物': '高い処にあり',
+                    '旅行': '大きな障りなし',
+                    '商売': '控えめにして吉',
+                    '学問': 'さらなる精進が必要'
+                }
+            },
+            '吉': {
+                theme: 'theme-kichi',
+                desc: '穏やかで安定した運勢です。吉凶のバランスが良く、自分の心持ち次第でどちらにも転じます。誠実な態度で過ごすことで好転します。',
+                details: {
+                    '願望': '真面目に祈れば叶う',
+                    '待人': '少し遅れて来る',
+                    '失物': '出る、人に聞け',
+                    '旅行': '計画的にすればよし',
+                    '商売': '焦らなければ利あり',
+                    '学問': '怠らなければ合格'
+                }
+            },
+            '凶': {
+                theme: 'theme-kyo',
+                desc: '一時的に雲が太陽を遮っています。今は無理に行動を起こす時期ではありません。足元を見つめ直し、充電に充てることで、やがて青空が戻ります。',
+                details: {
+                    '願望': '今は叶いにくい',
+                    '待人': '来ない可能性あり',
+                    '失物': '出にくい',
+                    '旅行': '見合わせた方が無難',
+                    '商売': '損を避けるべし',
+                    '学問': '基礎からやり直せ'
+                }
+            }
+        };
+
+        const FORTUNE_LIST = ['大吉', '中吉', '小吉', '吉', '凶'];
+        // Weights to make it slightly realistic: 大吉=15%, 中吉=25%, 小吉=25%, 吉=25%, 凶=10%
+        const FORTUNE_WEIGHTS = [0.15, 0.25, 0.25, 0.25, 0.10];
+
+        // --- DOM Elements ---
+        const drawBtn = document.getElementById('draw-btn');
+        const retryBtn = document.getElementById('retry-btn');
+        const boxTrigger = document.getElementById('box-trigger');
+        const omikujiBox = document.getElementById('omikuji-box');
+        const omikujiStick = document.getElementById('omikuji-stick');
+        const stickTip = document.getElementById('stick-tip');
+        
+        const resultOverlay = document.getElementById('result-overlay');
+        const resultBlessing = document.getElementById('result-blessing');
+        const resultDescription = document.getElementById('result-description');
+        const fortuneDetailsContainer = document.getElementById('fortune-details');
+        
+        // --- Canvas Particle System ---
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let animationFrameId = null;
+        let currentTheme = 'theme-default';
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor(type) {
+                this.type = type;
+                this.reset();
+            }
+
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height - canvas.height;
+                this.size = Math.random() * 4 + 1;
+                this.speedY = Math.random() * 1.5 + 0.5;
+                this.speedX = Math.random() * 1 - 0.5;
+                this.alpha = Math.random() * 0.5 + 0.3;
+                this.angle = Math.random() * 360;
+                this.spinSpeed = Math.random() * 2 - 1;
+                
+                // Color tailoring based on theme/type
+                if (this.type === 'theme-daikichi') {
+                    // Gold flakes
+                    const golds = ['#ffd700', '#fcf6ba', '#d4af37', '#aa771c'];
+                    this.color = golds[Math.floor(Math.random() * golds.length)];
+                    this.size = Math.random() * 5 + 2;
+                } else if (this.type === 'theme-chukichi') {
+                    // Cherry blossom petals
+                    const pinks = ['#ffb7c5', '#ff94b8', '#ff4a4a', '#fff0f5'];
+                    this.color = pinks[Math.floor(Math.random() * pinks.length)];
+                    this.size = Math.random() * 6 + 3;
+                    this.speedY = Math.random() * 1 + 0.5;
+                    this.speedX = Math.random() * 0.8 - 0.2; // drift slightly right
+                } else if (this.type === 'theme-shokichi') {
+                    // Golden-orange leaves/embers
+                    const oranges = ['#ff8c00', '#ffa500', '#ff4500', '#d2691e'];
+                    this.color = oranges[Math.floor(Math.random() * oranges.length)];
+                    this.size = Math.random() * 4 + 2;
+                } else if (this.type === 'theme-kichi') {
+                    // Green light/bamboo leaves
+                    const greens = ['#00e676', '#69f0ae', '#4caf50', '#a5d6a7'];
+                    this.color = greens[Math.floor(Math.random() * greens.length)];
+                    this.size = Math.random() * 4 + 1.5;
+                } else if (this.type === 'theme-kyo') {
+                    // Dark rising particles/wisps
+                    this.y = Math.random() * canvas.height + canvas.height; // Rise up
+                    this.speedY = -(Math.random() * 0.8 + 0.2); // Upward
+                    this.speedX = Math.random() * 0.6 - 0.3;
+                    this.color = '#757575';
+                    this.size = Math.random() * 8 + 3;
+                    this.alpha = Math.random() * 0.3 + 0.1;
+                } else {
+                    // Default light sparks
+                    this.color = 'rgba(212, 175, 55, 0.4)';
+                }
+            }
+
+            update() {
+                if (this.type === 'theme-kyo') {
+                    this.y += this.speedY;
+                    this.x += this.speedX;
+                    this.angle += this.spinSpeed;
+                    
+                    if (this.y < -50) {
+                        this.reset();
+                    }
+                } else {
+                    this.y += this.speedY;
+                    this.x += this.speedX;
+                    this.angle += this.spinSpeed;
+                    
+                    if (this.y > canvas.height) {
+                        this.reset();
+                    }
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate((this.angle * Math.PI) / 180);
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                
+                if (this.type === 'theme-chukichi') {
+                    // Draw a cherry blossom petal (oval-ish with a notch)
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, this.size, this.size * 1.5, 0, 0, 2 * Math.PI);
+                    ctx.fill();
+                } else if (this.type === 'theme-daikichi') {
+                    // Draw gold foil squares
+                    ctx.fillRect(-this.size/2, -this.size/2, this.size, this.size);
+                } else if (this.type === 'theme-kyo') {
+                    // Draw soft round smoke particles
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.size, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // Simple sparkling dots or diamonds
+                    ctx.beginPath();
+                    ctx.moveTo(0, -this.size);
+                    ctx.lineTo(this.size, 0);
+                    ctx.lineTo(0, this.size);
+                    ctx.lineTo(-this.size, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        function initParticles(theme) {
+            particles = [];
+            currentTheme = theme;
+            let count = theme === 'theme-default' ? 30 : 60;
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(theme));
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+            }
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        // Start default background
+        initParticles('theme-default');
+        animate();
+
+        // --- Interaction Logic ---
+
+        // Helper to select fortune based on weighted probabilities
+        function drawFortune() {
+            const r = Math.random();
+            let sum = 0;
+            for (let i = 0; i < FORTUNE_WEIGHTS.length; i++) {
+                sum += FORTUNE_WEIGHTS[i];
+                if (r <= sum) {
+                    return FORTUNE_LIST[i];
+                }
+            }
+            return FORTUNE_LIST[FORTUNE_LIST.length - 1];
+        }
+
+        function handleDraw() {
+            // Disable button
+            drawBtn.disabled = true;
+
+            // Step 1: Draw the random fortune first to configure the stick beforehand
+            const fortune = drawFortune();
+            const data = FORTUNE_DATABASE[fortune];
+
+            // Set stick text
+            stickTip.innerText = fortune;
+
+            // Reset stick class in case
+            omikujiStick.classList.remove('stick-rising');
+            
+            // Step 2: Vibrate and spin the Box
+            omikujiBox.classList.add('shaking');
+
+            // Sound effect placeholders could go here. Vibration API as fallback micro-interaction:
+            if ('vibrate' in navigator) {
+                navigator.vibrate([100, 50, 100, 50, 200]);
+            }
+
+            // Step 3: Stop shaking and show the stick rising
+            setTimeout(() => {
+                omikujiBox.classList.remove('shaking');
+                omikujiBox.style.transform = 'rotate(10deg)'; // Stay tilted slightly
+                
+                // Animate stick rising
+                omikujiStick.classList.add('stick-rising');
+
+                // Step 4: Show full screen result
+                setTimeout(() => {
+                    // Update global theme class on body
+                    document.body.className = data.theme;
+                    
+                    // Reinitialize particles for the selected theme
+                    initParticles(data.theme);
+
+                    // Set modal elements
+                    resultBlessing.innerText = fortune;
+                    resultDescription.innerText = data.desc;
+                    
+                    // Set color variable specifically for this modal session
+                    resultBlessing.style.color = `var(--theme-color)`;
+                    
+                    // Populate details in 3 columns (each with 2 stacked items)
+                    fortuneDetailsContainer.innerHTML = '';
+                    const entries = Object.entries(data.details);
+                    
+                    for (let i = 0; i < 3; i++) {
+                        const col = document.createElement('div');
+                        col.className = 'paper-detail-column';
+                        
+                        // Top item (i)
+                        const key1 = entries[i][0];
+                        const val1 = entries[i][1];
+                        const item1 = document.createElement('div');
+                        item1.className = 'paper-detail-item item-top';
+                        item1.innerHTML = `
+                            <span class="det-label">${key1}</span>
+                            <span class="det-val">${val1}</span>
+                        `;
+                        
+                        // Bottom item (i + 3)
+                        const key2 = entries[i + 3][0];
+                        const val2 = entries[i + 3][1];
+                        const item2 = document.createElement('div');
+                        item2.className = 'paper-detail-item item-bottom';
+                        item2.innerHTML = `
+                            <span class="det-label">${key2}</span>
+                            <span class="det-val">${val2}</span>
+                        `;
+                        
+                        col.appendChild(item1);
+                        col.appendChild(item2);
+                        fortuneDetailsContainer.appendChild(col);
+                    }
+
+                    // Show overlay
+                    resultOverlay.classList.add('active');
+                }, 1200); // Wait for stick rise animation
+
+            }, 1400); // Wait for shaking animation (1.4s)
+        }
+
+        function handleReset() {
+            // Hide overlay
+            resultOverlay.classList.remove('active');
+
+            // Reset body theme to default
+            document.body.className = 'theme-default';
+            initParticles('theme-default');
+
+            // Reset stick and box animations
+            omikujiStick.classList.remove('stick-rising');
+            omikujiBox.style.transform = 'rotate(0deg)';
+            
+            // Re-enable button after modal transition closes
+            setTimeout(() => {
+                drawBtn.disabled = false;
+            }, 500);
+        }
+
+        // Event Listeners
+        drawBtn.addEventListener('click', handleDraw);
+        boxTrigger.addEventListener('click', () => {
+            if (!drawBtn.disabled) handleDraw();
+        });
+        retryBtn.addEventListener('click', handleReset);
+
+        // Debug Mode Handler for Automated Testing
+        window.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            const debugResult = params.get('debug');
+            if (debugResult && FORTUNE_DATABASE[debugResult]) {
+                const data = FORTUNE_DATABASE[debugResult];
+                stickTip.innerText = debugResult;
+                document.body.className = data.theme;
+                initParticles(data.theme);
+                
+                // Set blessing texts
+                resultBlessing.innerText = debugResult;
+                resultDescription.innerText = data.desc;
+                
+                // Populate details in 3 columns (each with 2 stacked items)
+                fortuneDetailsContainer.innerHTML = '';
+                const dbEntries = Object.entries(data.details);
+                
+                for (let i = 0; i < 3; i++) {
+                    const col = document.createElement('div');
+                    col.className = 'paper-detail-column';
+                    
+                    // Top item (i)
+                    const key1 = dbEntries[i][0];
+                    const val1 = dbEntries[i][1];
+                    const item1 = document.createElement('div');
+                    item1.className = 'paper-detail-item item-top';
+                    item1.innerHTML = `
+                        <span class="det-label">${key1}</span>
+                        <span class="det-val">${val1}</span>
+                    `;
+                    
+                    // Bottom item (i + 3)
+                    const key2 = dbEntries[i + 3][0];
+                    const val2 = dbEntries[i + 3][1];
+                    const item2 = document.createElement('div');
+                    item2.className = 'paper-detail-item item-bottom';
+                    item2.innerHTML = `
+                        <span class="det-label">${key2}</span>
+                        <span class="det-val">${val2}</span>
+                    `;
+                    
+                    col.appendChild(item1);
+                    col.appendChild(item2);
+                    fortuneDetailsContainer.appendChild(col);
+                }
+                
+                // Show modal overlay immediately
+                resultOverlay.classList.add('active');
+                drawBtn.disabled = true;
+            }
+        });
+    </script>
+</body>
+</html>
